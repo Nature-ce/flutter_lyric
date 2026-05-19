@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_lyric/core/lyric_model.dart'
     show LyricModel, LyricLine, LyricWord, LyricTag;
 
@@ -9,7 +11,8 @@ abstract class LyricParse {
     String? translationLyric,
     List<LyricParse>? parsers,
   }) {
-    return (parsers ?? [LrcParser(), QrcParser(), FallbackParser()])
+    return (parsers ??
+            [LrcParser(), YrcParser(), QrcParser(), FallbackParser()])
         .firstWhere((parser) => parser.isMatch(mainLyric))
         .parseRaw(mainLyric, translationLyric: translationLyric);
   }
@@ -28,10 +31,7 @@ abstract class LyricParse {
 class LrcLine {
   final List<Duration> durations;
   final String text;
-  LrcLine({
-    required this.durations,
-    required this.text,
-  });
+  LrcLine({required this.durations, required this.text});
 
   @override
   String toString() {
@@ -108,7 +108,10 @@ class LrcParser extends LyricParse {
   }
 
   static String? findTranslation(
-      Map<int, String> translationMap, int ms, int tolerance) {
+    Map<int, String> translationMap,
+    int ms,
+    int tolerance,
+  ) {
     var t = translationMap[ms];
     if (t != null) {
       return t;
@@ -196,8 +199,13 @@ class QrcParser extends LyricParse {
         text += wordText;
 
         final time = extractTime(match.group(3)!);
-        words.add(LyricWord(
-            text: wordText, start: time.first, end: time.first + time.second));
+        words.add(
+          LyricWord(
+            text: wordText,
+            start: time.first,
+            end: time.first + time.second,
+          ),
+        );
       }
       LyricLine lyricLine = LyricLine(
         start: startTime,
@@ -205,7 +213,10 @@ class QrcParser extends LyricParse {
         text: text,
         words: words,
         translation: LrcParser.findTranslation(
-            translationMap, startTime.inMilliseconds, 10),
+          translationMap,
+          startTime.inMilliseconds,
+          10,
+        ),
       );
       lines.add(lyricLine);
     }
@@ -218,8 +229,119 @@ class QrcParser extends LyricParse {
     final start = timeMatch!.group(1)!;
     final duration = timeMatch.group(2)!;
     return Pair(
-        first: Duration(milliseconds: int.parse(start)),
-        second: Duration(milliseconds: int.parse(duration)));
+      first: Duration(milliseconds: int.parse(start)),
+      second: Duration(milliseconds: int.parse(duration)),
+    );
+  }
+}
+
+class YrcParser extends LyricParse {
+  static final RegExp _lineTimeRegExp = RegExp(
+    r'^\[(\d+),(\d+)(?:,\d+)?\](.*)$',
+  );
+  static final RegExp _wordTimeRegExp = RegExp(
+    r'[\(<](\d+),(\d+)(?:,\d+)?[\)>]([^\(<]*)',
+  );
+
+  @override
+  bool isMatch(String mainLyric) {
+    final trimmed = mainLyric.trimLeft();
+    if (trimmed.startsWith('{')) {
+      return RegExp(r'^\{"t":\d+', multiLine: true).hasMatch(trimmed);
+    }
+
+    return RegExp(
+      r'^\[\d+,\d+(?:,\d+)?\].*(?:\(\d+,\d+,\d+\)|<\d+,\d+,\d+>)',
+      multiLine: true,
+    ).hasMatch(mainLyric);
+  }
+
+  @override
+  LyricModel parseRaw(String mainLyric, {String? translationLyric}) {
+    final translationMap = LrcParser.extractTranslationMap(translationLyric);
+    final lines = <LyricLine>[];
+
+    for (final rawLine in mainLyric.split('\n')) {
+      final line = rawLine.trim();
+      if (line.isEmpty) continue;
+
+      final jsonLine = _parseJsonLine(line, translationMap);
+      if (jsonLine != null) {
+        lines.add(jsonLine);
+        continue;
+      }
+
+      final timedLine = _parseTimedLine(line, translationMap);
+      if (timedLine != null) {
+        lines.add(timedLine);
+      }
+    }
+
+    lines.sort((a, b) => a.start.compareTo(b.start));
+    return LyricModel(lines: lines);
+  }
+
+  LyricLine? _parseJsonLine(String line, Map<int, String> translationMap) {
+    if (!line.startsWith('{')) return null;
+
+    try {
+      final decoded = jsonDecode(line);
+      if (decoded is! Map) return null;
+
+      final t = decoded['t'];
+      final content = decoded['c'];
+      if (t is! num || content is! List) return null;
+
+      final text = content
+          .whereType<Map>()
+          .map((item) => item['tx']?.toString() ?? '')
+          .join();
+      return LyricLine(
+        start: Duration(milliseconds: t.toInt()),
+        text: text,
+        translation: LrcParser.findTranslation(translationMap, t.toInt(), 100),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  LyricLine? _parseTimedLine(String line, Map<int, String> translationMap) {
+    final lineMatch = _lineTimeRegExp.firstMatch(line);
+    if (lineMatch == null) return null;
+
+    final startMs = int.parse(lineMatch.group(1)!);
+    final durationMs = int.parse(lineMatch.group(2)!);
+    final content = lineMatch.group(3) ?? '';
+    final words = <LyricWord>[];
+    final text = StringBuffer();
+
+    for (final match in _wordTimeRegExp.allMatches(content)) {
+      final wordText = match.group(3) ?? '';
+      if (wordText.isEmpty) continue;
+
+      final wordStartMs = int.parse(match.group(1)!);
+      final wordDurationMs = int.parse(match.group(2)!);
+      text.write(wordText);
+      words.add(
+        LyricWord(
+          text: wordText,
+          start: Duration(milliseconds: wordStartMs),
+          end: Duration(milliseconds: wordStartMs + wordDurationMs),
+        ),
+      );
+    }
+
+    final plainText = text.toString();
+    if (plainText.isEmpty) return null;
+
+    return LyricLine(
+      start: Duration(milliseconds: startMs),
+      end: Duration(milliseconds: startMs + durationMs),
+      text: plainText,
+      words: words,
+      translation: LrcParser.findTranslation(translationMap, startMs, 100),
+    );
   }
 }
 
