@@ -345,6 +345,33 @@ class YrcParser extends LyricParse {
   }
 }
 
+class KrcParser extends LyricParse {
+  @override
+  bool isMatch(String mainLyric) {
+    final trimmed = mainLyric.trimLeft();
+    return RegExp(r'^\[\d+,\d+\](?:<\d+,\d+,\d+>[^\n<]?)+$', multiLine: true)
+        .hasMatch(trimmed);
+  }
+
+  @override
+  LyricModel parseRaw(String mainLyric, {String? translationLyric}) {
+    final translationMap = LrcParser.extractTranslationMap(translationLyric);
+    final lines = <LyricLine>[];
+
+    for (final rawLine in mainLyric.split('\n')) {
+      final line = rawLine.trim();
+      if (line.isEmpty) continue;
+    }
+
+    return LyricModel(lines: lines);
+  }
+
+  LyricLine? _parseMetaLine(String line, Map<int, String> translationMap) {
+    if (!RegExp(r'^\[[a-zA-Z_][\w]*:.+\]$').hasMatch(line)) return null;
+    try {} catch (e) {}
+  }
+}
+
 class FallbackParser extends LyricParse {
   @override
   bool isMatch(String mainLyric) {
