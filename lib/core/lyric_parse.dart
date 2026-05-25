@@ -12,7 +12,13 @@ abstract class LyricParse {
     List<LyricParse>? parsers,
   }) {
     return (parsers ??
-            [LrcParser(), YrcParser(), QrcParser(), FallbackParser()])
+            [
+              LrcParser(),
+              KrcParser(),
+              YrcParser(),
+              QrcParser(),
+              FallbackParser()
+            ])
         .firstWhere((parser) => parser.isMatch(mainLyric))
         .parseRaw(mainLyric, translationLyric: translationLyric);
   }
@@ -346,29 +352,80 @@ class YrcParser extends LyricParse {
 }
 
 class KrcParser extends LyricParse {
+  static final RegExp _lineTimeRegExp = RegExp(r'^\[(\d+),(\d+)\](.*)$');
+  static final RegExp _wordTimeRegExp = RegExp(r'<(\d+),(\d+),(?:\d+)>([^<]*)');
+
   @override
   bool isMatch(String mainLyric) {
     final trimmed = mainLyric.trimLeft();
-    return RegExp(r'^\[\d+,\d+\](?:<\d+,\d+,\d+>[^\n<]?)+$', multiLine: true)
-        .hasMatch(trimmed);
+    return RegExp(
+      r'^\[\d+,\d+\](?:<\d+,\d+,\d+>[^\n<]*)+$',
+      multiLine: true,
+    ).hasMatch(trimmed);
   }
 
   @override
   LyricModel parseRaw(String mainLyric, {String? translationLyric}) {
+    final idTags = <String, String>{};
     final translationMap = LrcParser.extractTranslationMap(translationLyric);
     final lines = <LyricLine>[];
 
     for (final rawLine in mainLyric.split('\n')) {
       final line = rawLine.trim();
       if (line.isEmpty) continue;
+
+      final tagInfo = _extractTag(line);
+      if (tagInfo != null) {
+        idTags[tagInfo.tag] = tagInfo.value;
+        continue;
+      }
+
+      final timedLine = _parseTimedLine(line, translationMap);
+      if (timedLine != null) {
+        lines.add(timedLine);
+      }
     }
 
-    return LyricModel(lines: lines);
+    lines.sort((a, b) => a.start.compareTo(b.start));
+    return LyricModel(lines: lines, tags: idTags);
   }
 
-  LyricLine? _parseMetaLine(String line, Map<int, String> translationMap) {
-    if (!RegExp(r'^\[[a-zA-Z_][\w]*:.+\]$').hasMatch(line)) return null;
-    try {} catch (e) {}
+  LyricLine? _parseTimedLine(String line, Map<int, String> translationMap) {
+    final lineMatch = _lineTimeRegExp.firstMatch(line);
+    if (lineMatch == null) return null;
+
+    final startMs = int.parse(lineMatch.group(1)!);
+    final durationMs = int.parse(lineMatch.group(2)!);
+    final content = lineMatch.group(3) ?? '';
+    final words = <LyricWord>[];
+    final text = StringBuffer();
+
+    for (final match in _wordTimeRegExp.allMatches(content)) {
+      final wordStartMs = int.parse(match.group(1)!);
+      final wordDurationMs = int.parse(match.group(2)!);
+      final wordText = match.group(3) ?? '';
+      if (wordText.isEmpty) continue;
+
+      text.write(wordText);
+      words.add(
+        LyricWord(
+          text: wordText,
+          start: Duration(milliseconds: startMs + wordStartMs),
+          end: Duration(milliseconds: startMs + wordStartMs + wordDurationMs),
+        ),
+      );
+    }
+
+    final plainText = text.toString();
+    if (plainText.isEmpty) return null;
+
+    return LyricLine(
+      start: Duration(milliseconds: startMs),
+      end: Duration(milliseconds: startMs + durationMs),
+      text: plainText,
+      words: words,
+      translation: LrcParser.findTranslation(translationMap, startMs, 100),
+    );
   }
 }
 
