@@ -1,229 +1,290 @@
 # flutter_lyric
 
 [![pub package](https://img.shields.io/pub/v/flutter_lyric.svg)](https://pub.dev/packages/flutter_lyric)
-[![likes](https://img.shields.io/pub/likes/flutter_lyric)](https://pub.dev/packages/flutter_lyric/score)
 [![license](https://img.shields.io/github/license/ozyl/flutter_lyric)](LICENSE)
-[![demo](https://img.shields.io/badge/demo-online-brightgreen)](https://ozyl.github.io/flutter_lyric/)
+[![Live Demo](https://img.shields.io/badge/demo-online-brightgreen)](https://ozyl.github.io/flutter_lyric/)
 
+Flutter 歌词组件，支持 LRC / QRC / YRC、翻译、逐字高亮和滚动选择。一个 `LyricController` 可以连接多个视图；每个视图独立管理滚动和选择。
 
-**中文简介**  
-`flutter_lyric` 是一个专注于歌词体验的 Flutter 组件库，提供平滑滚动、高亮动画、翻译/逐字歌词渲染、触摸选择、遮罩等能力，帮助音乐类应用快速实现专业歌词视图。
-> 本 README 面向 3.0.0 全新版本，介绍重写后的渲染链路、可组合 mixin 以及统一 `LyricController` API。  
+A Canvas-based lyric widget with translations, word-timed highlighting and native Flutter scrolling. One controller shares playback across views; each view keeps its own browsing state.
 
-**English Overview**  
-`flutter_lyric` is a Flutter toolkit for immersive lyric presentation. It ships smooth scrolling, dynamic highlighting, translation/word-by-word rendering, touch selection, masking, and extensive styling hooks so you can build player-grade lyric experiences in minutes.
+**4.1.0** adds Apple Music-style motion, configurable countdown dots and reusable line transitions to the 4.0 API. Minimum library versions remain **Dart 2.12 / Flutter 2.0**. The audio-player example requires **Dart 3.8.1 or later**. Upgrading from 3.x requires the [migration guide](doc/migration.md).
 
+- [在线演示 / Live Demo](https://ozyl.github.io/flutter_lyric/)
+- [完整 API 与参数划分 / API reference](doc/api.md)
+- [4.0 → 4.1 / 3.x → 4.x 迁移 / Migration](doc/migration.md)
+- [示例源码 / Example source](example/lib/main.dart)
+- [渲染性能与验证 / Rendering performance](doc/apple_music_performance.md)
 
-> This README targets the brand-new 3.0.0 release and explains the rewritten rendering pipeline, composable mixins, and the unified `LyricController` API.
+## Installation
 
-## ✨ 核心特性 · Highlights
+```yaml
+dependencies:
+  flutter_lyric: ^4.1.0
+```
 
-**中文**
-- 🔥 渐变/颜色高亮：根据播放进度实时推进高亮宽度，可叠加渐变与尾部淡出
-- 🌍 主/副歌词：同屏展示翻译或音译文本，行距与样式完全可调
-- 🌀 平滑滚动：多段滚动时长映射、惯性与自定义锚点，避免跳动
-- 🎯 触摸交互：拖拽选择、点击行、自动恢复、高亮锚点指示
-- 🎨 高度可定制：`LyricStyle` 暴露 30+ 参数，可快速打造品牌化主题
-- 📦 内置解析：默认支持 `.lrc` 与 `.qrc`，可注入自定义解析器
-- 🧱 Mixins 设计：滚动、遮罩、行切换、高亮逻辑模块化，方便二次开发
+Run `flutter pub get`, then import `package:flutter_lyric/flutter_lyric.dart`.
 
-**English**
-- 🔥 Gradient or solid highlights tied to playback progress with optional trailing fade
-- 🌍 Primary + secondary lyrics for translations or romanization with independent spacing/styles
-- 🌀 Smooth scrolling with distance-based duration mapping, inertia, and configurable anchors
-- 🎯 Touch interactions for scrubbing, tapping, auto-resume, and anchor indicators
-- 🎨 Deep customization via 30+ `LyricStyle` parameters to match any visual identity
-- 📦 Built-in parsers for `.lrc` and `.qrc`, plus hooks for custom formats
-- 🧱 Mixin-based architecture so scroll, mask, switch, and highlight logic can be recomposed
+## What's new in 4.1
 
-## 🚀 安装 · Installation
+- Apple Music, Cascade, Pulse and Drift join Moss, Aurora and Cinema as reusable presets. Word lift, character float, row motion and distance blur can be configured independently.
+- Canvas countdown dots mark intros and interludes, with optional `vocalStart` metadata for intro credits. Dots are enabled by default; use `countdown: const LyricCountdown.none()` to disable them.
+- Named, composed and custom line transitions share one renderer and preserve interrupted animation state. Solid-color floating text uses bounded glyph atlases to reduce long-line switch compositing.
+- Lyric Studio opens with Apple Music first, with 11 styles, 17 transition choices, shared timing previews, undo/redo and Dart configuration export.
 
-**中文**
-1. 在项目的 `pubspec.yaml` 中加入 `flutter_lyric: ^3.0.0`
-2. 执行 `flutter pub get` 拉取依赖
+Existing 4.0 integrations keep their API. Built-in motion has been refreshed; see the [4.1 upgrade notes](doc/migration.md#upgrading-from-40-to-41) for restoring the earlier transitions.
 
-**English**
-1. Add `flutter_lyric: ^3.0.0` to your project's `pubspec.yaml`
-2. Run `flutter pub get` to install the package
-
-## 🎬 在线演示 · Live Demo
-
-**中文**  
-👉 [在线体验](https://ozyl.github.io/flutter_lyric/) - 查看完整功能演示
-
-**English**  
-👉 [Live Demo](https://ozyl.github.io/flutter_lyric/) - See it in action
-
-## 🏁 快速开始 · Quick Start
-
-**中文**  
-实例化 `LyricController`，调用 `loadLyric`（可选传入翻译文本），再将 `LyricView` 嵌入到 widget 树即可。
-
-**English**  
-Create a `LyricController`, call `loadLyric` (optionally with translated lyrics), and place `LyricView` in your widget tree.
+## Quick start
 
 ```dart
-final controller = LyricController()
-  ..loadLyric(
-    mainLyricString,
-    translationLyric: translationString,
-  );
+import 'package:flutter/material.dart';
+import 'package:flutter_lyric/flutter_lyric.dart';
 
-@override
-void dispose() {
-  controller.dispose();
-  super.dispose();
+class Lyrics extends StatefulWidget {
+  const Lyrics({Key? key}) : super(key: key);
+  @override
+  State<Lyrics> createState() => _LyricsState();
 }
 
-@override
-Widget build(BuildContext context) {
-  return LyricView(
-    controller: controller,
-    style: LyricStyles.default1, // 可选，默认使用 LyricStyles.default1
-    width: double.infinity,
+class _LyricsState extends State<Lyrics> {
+  final controller = LyricController()
+    ..load('[00:00.00]First line\n[00:04.00]Second line');
+
+  @override
+  Widget build(BuildContext context) => Container(
     height: 320,
+    color: const Color(0xFF17172E),
+    child: LyricView(
+      controller: controller,
+      preset: LyricPresets.aurora,
+      onLineTap: (line) {
+        // Connect to your player: player.seek(line.seekPosition).
+        // For this standalone manual-position example:
+        controller.setPosition(line.seekPosition);
+      },
+    ),
   );
+
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
 }
 ```
 
-**中文**  
-将播放器的进度流持续推送到 `controller.setProgress`，即可驱动高亮与滚动。
+手动接入时调用 `controller.setPosition(playerPosition)`。也可以传入 `LyricProgressSource`：Controller 在可见、启用且播放中时，每帧读取播放器当前位置；暂停时仍接收 seek 等事件，不另建播放时钟。绑定 source 后，手动 `setPosition` 会抛出 `StateError`。
 
-**English**  
-Feed your player position into `controller.setProgress` to drive highlighting and scrolling.
+For a player integration, provide `LyricProgressSource` with a current-position getter, an advancing flag, and a changes stream. The controller owns the subscription, not the player. See the [just_audio adapter](example/lib/just_audio_progress_source.dart).
+
+## 前奏与间奏倒计时
+
+所有内置预设默认启用小圆点，并按风格适配颜色、尺寸、对齐和间距。计时统一为三个配置：
 
 ```dart
-audioPlayer.positionStream.listen(controller.setProgress);
+final preset = LyricPresets.appleMusic.copyWith(
+  countdown: LyricPresets.appleMusic.countdown.copyWith(
+    dotCount: 3,
+    dotDuration: const Duration(seconds: 3), // 整组圆点消退总时长
+    breathDuration: const Duration(seconds: 1), // 有多余时间时，先呼吸等待
+  ),
+);
 ```
 
-## 🎚️ 控制与样式 · Controller & Style
+各点均分 `dotDuration`，最后一个点在下一句开始时完成消退。空白不足这个时长时不显示圆点；刚好够时直接消退；多出来的时间最多用于 `breathDuration` 的呼吸等待。改变圆点数量不改变总时长。可使用 `const LyricCountdown.none()` 关闭。
 
-**中文**
-- `LyricController.loadLyric` / `loadLyricModel`：加载文本或自定义模型
-- `LyricView.style`：通过 `LyricView` 的 `style` 参数传入 `LyricStyle` 或 `LyricStyles` 预设，控制字体、行距、渐隐、滚动曲线等
-- `lyricOffset`：以毫秒为单位整体校准歌词时间
-- `activeIndexNotifier` 等 ValueNotifier 可与外部 UI 联动
+圆点显示期间独占播放焦点，上一句回到非焦点样式。圆点直接由歌词视口通过 Canvas 绘制；隐藏时不占位，出现和结束时沿用歌词滚动与排版过渡。手动浏览时随歌词滚动，滚回后按当前播放进度显示。呼吸、暂停、seek 和偏移均沿用 Controller 的播放时间；减少动画或关闭 `TickerMode` 时停止呼吸动画。
 
-**English**
-- `LyricController.loadLyric` / `loadLyricModel`: load plain text or custom lyric models
-- `LyricView.style`: pass a `LyricStyle` or presets from `LyricStyles` via the `style` parameter to tweak typography, spacing, fade range, and scroll curves
-- `lyricOffset`: shift the entire script forward/backward in milliseconds for sync
-- Exposed `ValueNotifier`s (`activeIndexNotifier`, …) let you coordinate external UI
+间奏依据 `LyricLine.end`、完整的逐字结束时间或 LRC 空白时间戳判断。普通 LRC 只有开始时间时不会猜测句子唱多久；例如 `[00:12]\n[00:22]下一句` 标记了 10 秒空白。
 
-## 🎨 LyricStyle 参数 · LyricStyle Options
+如果歌词来源提供正文起点（如 QQ 音乐响应中的 `startTs`），可传入 `vocalStart`。即使最后一条署名结束后没有足够空白，也能借用 0 到开唱点之间的署名歌词时间：
 
-| 字段 / Field | 中文说明 | English Description |
+```dart
+final document = LyricDocument.parse(
+  qrcText,
+  translation: translationText,
+  vocalStart: const Duration(milliseconds: 11438), // STAY 的 startTs
+);
+controller.loadDocument(document);
+// 配合上面的配置，在 00:07.438～00:11.438 显示圆点。
+```
+
+`vocalStart` 与歌词时间戳使用同一时间轴，沿用文档和 Controller 的偏移。前奏从 0 到首句正文开始，STAY 为 11.438 秒；署名的开始和结束时间不会缩短它。如果整个前奏仍不足 `dotDuration`，圆点不显示，也不会从负时间开始或压缩消退过程。署名文本与逐字时间保留，显示窗口之前正常跟随署名。
+
+下载时可将 `startTs` 保存为同名 `.meta.json`（如 `{"startTs": 11438}`），加载时读取并转换为 `Duration`。example 的《STAY》通过 `loadBundledLyrics` 自动读取这个文件；见 [歌曲加载器](example/lib/demo_songs.dart)。
+
+查看 [完整倒计时 API](doc/api.md#lyriccountdown)。Studio 的「动效 → 前奏与间奏小圆点」提供数量、时长、呼吸时长三项调节，支持撤销、重做和导出。
+
+## Presets and fine tuning
+
+`LyricPreset` 包含显示模式、文字、布局、动画、交互规则和展示 builder。它是不可变的完整预设；通过 `copyWith` 微调，无需更换 Widget 类型。
+
+A preset switches appearance, behavior and presentation builders together. Use `copyWith` to adjust individual settings:
+
+```dart
+final preset = LyricPresets.moss.copyWith(
+  activeTextStyle: LyricPresets.moss.activeTextStyle.copyWith(fontSize: 26),
+  activeTranslationTextStyle: const TextStyle(fontSize: 16, color: Colors.white),
+  activeAnchor: const LyricAnchor.fraction(.35,
+      target: LyricAnchorTarget.mainText),
+  lineSpacing: 24,
+  resumeDelay: const Duration(seconds: 5),
+  highlight: const LyricHighlight.solid(Colors.white, tailFadeWidth: 24),
+);
+```
+
+The built-in styles come directly from Lyric Studio:
+
+| Preset | Style | Suggested background |
 | --- | --- | --- |
-| `textStyle` / `activeStyle` / `translationStyle` | 控制普通行、播放行、翻译行的字体、字号与颜色 | Typography for idle, active, and translation lines |
-| `lineTextAlign` / `contentAlignment` | 行文本对齐方式与整体交叉轴对齐策略 | Horizontal alignment per line plus cross-axis alignment |
-| `lineGap` / `translationLineGap` | 主歌词与翻译歌词的行间距 | Spacing between lyric lines and between translation blocks |
-| `contentPadding` | 歌词区域的统一内边距 | Insets around the rendered lyric area |
-| `selectionAnchorPosition` / `activeAnchorPosition` | 选中/播放锚点在视图中的垂直相对位置 | Vertical anchors (0~1 or px) used for selection/playing lines |
-| `selectionAlignment` / `activeAlignment` | 高亮条在水平方向的排列方式 | Main-axis alignment for highlight bars and anchors |
-| `fadeRange` | 顶部/底部渐隐范围，可选绝对像素或百分比 | Top/bottom fade distances (absolute or relative) |
-| `scrollDuration` / `scrollDurations` / `scrollCurve` | 全局滚动时长、距离映射表与补间曲线 | Base scroll duration, distance-to-duration map, and easing curve |
-| `selectionAutoResumeDuration` / `activeAutoResumeDuration` / `selectionAutoResumeMode` | 控制拖拽后多久恢复自动滚动以及恢复策略 | Auto-resume delays and behavior after manual scrubbing |
-| `activeHighlightColor` / `activeHighlightGradient` / `activeHighlightExtraFadeWidth` | 播放行高亮的纯色、渐变与尾部淡出宽度 | Colors/gradients for progress highlights plus trailing fade |
-| `selectedColor` / `selectedTranslationColor` | 手动选中行的文字/翻译颜色 | Text colors applied when a user selects a line |
-| `enableSwitchAnimation` + `switchEnterDuration` / `switchExitDuration` / `switchEnterCurve` / `switchExitCurve` | 控制行切换动画开关、时长与曲线 | Toggle and tune line switch animations |
-| `activeLineOnly` / `disableTouchEvent` | 仅绘制当前播放行或禁止触摸事件 | Render-only-active-line mode and input disabling |
+| `LyricPresets.moss` / 苔原 | Leading text, gentle upward entrance, soft green highlight | `Color(0xFF101F1C)` |
+| `LyricPresets.aurora` / 极光 | Centered text, opposing arc transitions, mint-to-lilac gradient | `Color(0xFF17172E)` |
+| `LyricPresets.cinema` / 银幕 | Single entry, soft-focus crossfade | `Color(0xFF171B1C)` |
+| `LyricPresets.appleMusic` / Apple Music | Fixed wrapping, staggered motion, distance blur, word lift/float | `Color(0xFF251E29)` |
+| `LyricPresets.cascade` / 瀑布 | Staggered rows settling in three steps, no word motion | `Color(0xFF17272F)` |
+| `LyricPresets.pulse` / 跃动 | Spring overshoot, settling bounce and brisk word lift | `Color(0xFF2C2029)` |
+| `LyricPresets.drift` / 浮游 | Slow diagonal line drift and character float | `Color(0xFF222738)` |
 
-> 更完整的字段列表与默认值可在 `lib/core/lyric_style.dart` 中查阅，并可通过 `LyricStyles` 预设作为起点进行 `copyWith`。
+All seven are `const LyricPreset` values and remain adjustable with `copyWith`. They use light text for dark surfaces; backgrounds and audio controls belong to your app. Aurora is the default. The old `leading`, `centered` and `singleLine` names have been removed; see the [migration guide](doc/migration.md).
 
-## 🪄 常用交互 · Interactions
-
-**中文**  
-通过事件或回调响应用户手势，例如点击歌词定位或监听拖拽状态。
+切句动画也有独立预设，可在任何风格上组合：
 
 ```dart
-controller.setOnTapLineCallback((Duration position) {
-  audioPlayer.seek(position);
-});
-
-controller.registerEvent(LyricEvent.stopSelection, (_) {
-  // 用户开始拖拽，可展示“回到当前行”按钮
-});
-
-controller.registerEvent(LyricEvent.resumeActiveLine, (_) {
-  // 恢复自动跟随时隐藏提示
-});
-```
-
-**English**  
-Use the built-in callbacks/events to react to gestures, e.g. seeking on tap or showing UI during manual scrubbing.
-
-## 📄 翻译歌词解析 · Translation Parsing
-
-**中文**  
-`loadLyric` 支持额外的翻译文本，库会按时间戳自动匹配；若你有自定义协议，可实现 `LyricParse` 并调用 `parseRaw` 或直接注入 `LyricModel`。
-
-**English**  
-`loadLyric` accepts an optional translation string that is aligned by timestamp. For custom formats, implement `LyricParse` or build your own `LyricModel`.
-
-```dart
-final customModel = CustomParser().parseRaw(rawLyric);
-controller.loadLyricModel(customModel);
-```
-
-## 🔄 LRC 转 QRC 格式 · LRC to QRC Conversion
-
-**中文**  
-使用 `LrcToQrcUtil.convert` 可以将 LRC 格式转换为 QRC 格式，以实现逐字高亮的渐变效果。转换时需要指定最后一行歌词的时长（`lastDuration`）或歌曲总时长（`totalDuration`）。
-
-**English**  
-Use `LrcToQrcUtil.convert` to convert LRC format to QRC format for word-by-word gradient highlighting. You must provide either the last line duration (`lastDuration`) or the total song duration (`totalDuration`).
-
-```dart
-import 'package:flutter_lyric/utils/lyric_lrc_to_qrc.dart';
-
-// 方式一：指定最后一行时长
-final qrcLyric = LrcToQrcUtil.convert(
-  lrcString,
-  lastDuration: Duration(seconds: 3), // 最后一行歌词持续 3 秒
+final preset = LyricPresets.moss.copyWith(
+  lineTransition: LyricLineTransitions.spring.copyWith(
+    enterDuration: const Duration(milliseconds: 800),
+  ),
 );
-
-// 方式二：传入歌曲总时长
-final qrcLyric = LrcToQrcUtil.convert(
-  lrcString,
-  totalDuration: Duration(minutes: 3, seconds: 45), // 歌曲总时长
-);
-
-controller.loadLyric(qrcLyric);
 ```
 
-## 🔁 从 2.x 升级到 3.0.0 · Upgrade Guide
+`LyricLineTransitions` includes `rise`, `paper`, `spring`, `orbit`, `pendulum`,
+`zoom`, `step`, `drift` and `focus`, alongside basic fade/scale/slide/blur effects.
+Use `cinematic` for a full single-line dissolve; `focus` keeps neighboring list
+rows readable. Studio offers 17 named choices with motion descriptions. The
+complete styles pair these with their own scrolling and word effects.
 
-**中文**
-- `LyricWidget` 已统一为 `LyricView`，所有状态由 `LyricController` 提供
-- 旧的 `changeUI`/`LyricUI` 扩展点合并进 `LyricStyle`
-- 触摸/滚动回调改由 `LyricEvent` 与 `setOnTapLineCallback` 统一管理
-- 逐字高亮、翻译行与遮罩开箱即用，无需再自定义 painter
-- **样式控制方式变更**：从 `controller.setStyle()` 改为通过 `LyricView` 的 `style` 参数传入，更符合 Flutter widget 设计模式，并支持性能优化的样式变更检测
+`LyricPresetScope` supplies a whole preset to descendants. An explicit `LyricView.preset` wins; omitted fields do not merge across scopes. Text styles themselves merge with ambient `DefaultTextStyle` and the corresponding base style.
 
-**English**
+```dart
+LyricPresetScope(
+  preset: preset,
+  child: Builder(builder: (context) => LyricView(
+    controller: controller,
+    preset: LyricPresetScope.of(context).copyWith(lineSpacing: 28),
+  )),
+)
+```
 
-- `LyricWidget` is merged into `LyricView`, and `LyricController` becomes the single source of truth
-- Previous `changeUI`/`LyricUI` hooks are replaced by the more capable `LyricStyle`
-- Touch/scroll callbacks now flow through `LyricEvent` and `setOnTapLineCallback`
-- Word-level highlight, translation rows, and masks are built in—custom painters are rarely needed
-- **Style control change**: Use `LyricView.style` parameter instead of `controller.setStyle()`, aligning with Flutter widget patterns and enabling optimized style change detection
+Nullable `copyWith` arguments retain their current value. Use `clearResumeDelay: true`, `clearEmptyBuilder: true`, etc. to remove a value. Clearing and setting the same property together throws `ArgumentError`.
 
-## 🧪 示例与调试 · Examples & Debugging
+## Apple Music-inspired view
 
--  `example/lib/main.dart` 
+统一的 `LyricView` 现在支持 `LyricPresets.appleMusic`。列表滚动、行间运动、行状态过渡和逐字效果可以独立配置；Moss、Aurora、Cinema 保留双样式排版，Apple Music、Cascade、Pulse、Drift 使用固定折行。Studio 统一在预设列表中切换，动效参数、原版对照和普通 LRC 预览共用同一个舞台。
 
-## 🤝 贡献 · Contributing
+```dart
+LyricView(controller: controller, preset: LyricPresets.appleMusic);
 
-**中文**  
-欢迎通过 Issue / PR 分享新功能、修复或示例。提交前请运行 `flutter test` 并附上动图/截图说明效果。
+// 在任意预设上组合滑入与淡出。
+final preset = LyricPresets.moss.copyWith(
+  lineTransition: const LyricLineTransition.effects([
+    LyricLineEffect.slide(Offset(24, 8)),
+    LyricLineEffect.fade(.35),
+  ]),
+);
+```
 
-**English**  
-Contributions via issues or pull requests are welcome. Please run `flutter test` before submitting and include screenshots or gifs when possible.
+`LyricLineTransition.custom` 接收进度、起始/目标状态和行几何，返回这一帧的视觉状态。详见 [过渡与组合规则](doc/api.md#播放切句与效果组合)。Studio 动效面板可以独立切换内置、组合和自定义示例。
 
-## 📄 许可证 · License
+也可使用便捷包装 `AppleMusicLyricView` 和 `AppleMusicLyricStyle`，通过 `style.toPreset()` 复用统一实现。包装组件显式传入预设，因此不读取 `LyricPresetScope`。
 
-**中文**  
-项目基于 [MIT License](LICENSE) 发布，可自由商用，欢迎在产品中标注 “Powered by flutter_lyric”。
+```dart
+AppleMusicLyricView(
+  controller: controller,
+  viewId: 'apple-music',
+  style: const AppleMusicLyricStyle().copyWith(
+    maxBlurSigma: 4,
+    blurWhenBrowsing: false, // 滑动选择期间保持所有歌词清晰
+    wordLift: 2.5,
+    wordPopDuration: Duration(milliseconds: 900),
+    characterFloatAmplitude: 1.4,
+    characterFloatPeriod: Duration(milliseconds: 6000),
+    characterFloatStagger: Duration(milliseconds: 180),
+    inactiveScale: .92,
+  ),
+  onLineTap: (line) {
+    // Connect to your player: player.seek(line.seekPosition).
+    // For a controller without a progressSource:
+    controller.setPosition(line.seekPosition);
+  },
+)
+```
 
-**English**  
-Released under the [MIT License](LICENSE). Commercial use is allowed—giving credit such as “Powered by flutter_lyric” is appreciated.
+Apple Music defaults to `distanceBlur.whenBrowsing: false` (`blurWhenBrowsing: false` in the compatibility style), keeping lyrics and translations crisp while dragging, scrolling or resting on a selection. Distance blur returns when playback following resumes. Set it to `true` to retain blur while browsing. The Studio demo enables **滑动选择时保持清晰** by default.
+
+True word timestamps take priority. For plain LRC, the view can divide each line's duration evenly among Unicode grapheme clusters. The end is taken from `LyricLine.end` or the next later line timestamp. A final line without an end highlights as a whole; simulated timing is approximate and never modifies the shared document. Set `simulateWordTiming: false` to disable it.
+
+Word Pop rises to `wordLift` over `wordPopDuration` at each timed word's onset, then holds that height until the line becomes inactive. Character Float adds a slowly traveling drift of up to ±`characterFloatAmplitude` around the Word Pop position, without changing the held height. For example, a 2.5px rise with a 1.4px float stays within 1.1–3.9px after rising and fully highlighting. Its independent controls are `characterFloatAmplitude`, `characterFloatPeriod` and `characterFloatStagger`. By default, `characterFloatMode: LyricFloatMode.highlighted` eases float in as the highlight reaches each grapheme; unhighlighted characters do not float. Set it to `LyricFloatMode.all` for the previous whole-line behavior, including when highlighting is disabled. Unified presets use `wordEffects.floatMode` for the same choice, also available in Studio. Float continues while playback is paused. Lines without word timing highlight and float as a whole; without Word Pop, float moves around the resting baseline. Set either effect's amplitude to zero to disable it separately; disabling Float leaves the Word Pop height intact. Float only repaints; it never advances playback or remeasures text. In widget tests, use bounded `pump` durations while float is enabled, or disable it before `pumpAndSettle`.
+
+Programmatic scrolling farther than one viewport height jumps directly to the target and clears residual line lag. Shorter moves retain the configured scroll duration and stagger, including when resuming playback following.
+
+Text wraps at its full size and scales within a fixed line slot, so transitions never rewrap the text. Backgrounds and player UI remain the host's responsibility. Studio opens with **Apple Music** selected in the preset gallery; use the shared inspector and stage timing menu to tune effects, preview plain LRC and compare with the ordinary view. See the [style and behavior reference](doc/api.md#apple-music-inspired-view).
+
+Solid-color Character Float reuses bounded glyph atlases at the view's device pixel ratio. Partial highlight tails, custom gradients, oversized atlases and unsupported engines use the paragraph renderer. Clip paths and shaped geometry are cached; see the [mobile rendering analysis and benchmarks](doc/apple_music_performance.md) for costs and verification steps.
+
+## Selection UI
+
+选择区 builder 属于预设；业务回调属于 `LyricView`。builder 的尺寸是整个视口，坐标相对视口。背景忽略点击，前景可以通过 `details.onTap` 和 `details.resumeFollow` 放置按钮。
+
+Builders cover the viewport and receive local geometry. The background ignores input. The foreground can provide actions; lyrics stay Canvas-rendered.
+
+```dart
+final withSelection = preset.copyWith(
+  selectionForegroundBuilder: (context, details) => Stack(children: [
+    Positioned(
+      right: 8,
+      top: details.anchorY - 24,
+      child: IconButton(
+        icon: const Icon(Icons.play_arrow),
+        onPressed: details.onTap,
+      ),
+    ),
+  ]),
+);
+```
+
+`onLineTap` receives a player-time `seekPosition`, already adjusted for document and controller offsets. The library never seeks the player automatically. Selection callbacks fire only when the selected entry changes or clears, not on each animation frame.
+
+## Shared controller
+
+```dart
+Row(children: [
+  Expanded(child: LyricView(
+    controller: controller,
+    viewId: 'main',
+    preset: LyricPresets.moss,
+  )),
+  Expanded(child: LyricView(
+    controller: controller,
+    viewId: 'compact',
+    preset: LyricPresets.cinema,
+  )),
+])
+```
+
+`controller.resumeFollow(viewId: 'main')` targets one view; omitting `viewId` targets all attached views. Generated IDs are stable for the view's lifetime. Explicit IDs must be unique per controller.
+
+## Rendering and checks
+
+`lib/src/` contains private view sessions, a Scrollable-backed viewport, and cached text metrics. Painting does not publish selection state. Normal paragraphs establish exact scrolling geometry; active paragraphs, masks and word boxes are lazy. Active-only mode measures just the current entry. Only visible entries are painted.
+
+```sh
+flutter pub get --no-example
+flutter analyze --no-pub
+flutter test --no-pub
+flutter test test/benchmarks/lyric_load_benchmark.dart --reporter expanded
+flutter test test/benchmarks/lyric_scroll_benchmark.dart --reporter expanded
+```
+
+CI checks both Flutter 2.0.6 (Dart 2.12.3) and a modern Flutter release. Pixel tests retain independent reference calculations for alpha compositing, fractional positions, wrapped lyrics and highlight tails.
+
+CI also runs the latest `pana --exit-code-threshold 0` with API documentation enabled, requiring all available pub points. Before publishing, follow the [release checks](doc/releasing.md).

@@ -1,133 +1,274 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_lyric/core/lyric_controller.dart';
-import 'package:flutter_lyric/core/lyric_style.dart';
-import 'package:flutter_lyric/core/lyric_styles.dart';
-import 'package:flutter_lyric/widgets/lyric_view.dart';
-import 'package:flutter_lyric_example/edit_style.dart';
-import 'package:flutter_lyric_example/mock.dart';
+// @dart=3.8
 
-class ShowLyric extends StatefulWidget {
+import 'package:flutter/material.dart';
+import 'package:flutter_lyric/flutter_lyric.dart';
+import 'demo_presets.dart';
+import 'studio_theme.dart';
+
+/// The stage only presents a preset. Drafts and playback live outside the view.
+class ShowLyric extends StatelessWidget {
   const ShowLyric({
     super.key,
-    required this.progress,
-    this.beforeLyricBuilder,
-    this.afterLyricBuilder,
-    this.initStyle,
-    this.stylePresets = const {},
-    this.initController,
-    this.preserveStyleOnDarkMode = false,
+    required this.controller,
+    required this.demo,
+    required this.preset,
+    this.onLineTap,
+    this.original = false,
+    this.showGuide = false,
   });
-  final Duration progress;
-  final LyricStyle? initStyle;
-  final Map<String, LyricStyle> stylePresets;
-  final Function(LyricController)? initController;
-  final bool preserveStyleOnDarkMode;
-  final List<Widget> Function(LyricController, LyricStyle)? beforeLyricBuilder;
-  final List<Widget> Function(LyricController, LyricStyle)? afterLyricBuilder;
+  final LyricController controller;
+  final DemoPreset demo;
+  final LyricPreset preset;
+  final ValueChanged<LyricLineDetails>? onLineTap;
+  final bool original;
+  final bool showGuide;
 
   @override
-  State<ShowLyric> createState() => _ShowLyricState();
-}
-
-class _ShowLyricState extends State<ShowLyric> {
-  LyricController lyricController = LyricController();
-  final ValueNotifier<LyricStyle> _currentStyleNotifier = ValueNotifier(
-    LyricStyles.default1,
-  );
-
-  @override
-  void dispose() {
-    lyricController.dispose();
-    super.dispose();
-  }
-
-  @override
-  void initState() {
-    _currentStyleNotifier.value = widget.initStyle ?? LyricStyles.default1;
-    lyricController.loadLyric(qrc, translationLyric: tlrc);
-    lyricController.setProgress(widget.progress);
-    widget.initController?.call(lyricController);
-    super.initState();
-  }
-
-  @override
-  void didUpdateWidget(covariant ShowLyric oldWidget) {
-    if (oldWidget.progress != widget.progress) {
-      lyricController.setProgress(widget.progress);
-    }
-    super.didUpdateWidget(oldWidget);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(border: Border.all(color: Colors.white10)),
-      child: ValueListenableBuilder(
-        valueListenable: _currentStyleNotifier,
-        builder: (context, style, child) {
-          final isDark =
-              MediaQuery.of(context).platformBrightness == Brightness.dark;
-          // For performance, you should avoid creating a new style on every build. This is just a demo and not recommended.
-          if (isDark && !widget.preserveStyleOnDarkMode) {
-            style = style.copyWith(
-              textStyle: style.textStyle.copyWith(
-                color: Colors.black.withValues(alpha: 0.4),
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: BorderRadius.circular(24),
+    child: AnimatedContainer(
+      duration: const Duration(milliseconds: 450),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: demo.background,
+        ),
+      ),
+      child: Stack(
+        children: [
+          Positioned(
+            right: -120,
+            top: -120,
+            child: IgnorePointer(
+              child: Container(
+                width: 420,
+                height: 420,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    colors: [
+                      demo.accent.withValues(alpha: .13),
+                      demo.accent.withValues(alpha: 0),
+                    ],
+                  ),
+                ),
               ),
-              activeStyle: style.activeStyle.copyWith(
-                color: Colors.black.withValues(alpha: .8),
+            ),
+          ),
+          Positioned(
+            right: -90,
+            bottom: -130,
+            child: IgnorePointer(
+              child: Container(
+                width: 340,
+                height: 340,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: .05),
+                    width: 1,
+                  ),
+                ),
               ),
-              translationStyle: style.translationStyle.copyWith(
-                color: Colors.black.withValues(alpha: 0.4),
-              ),
-              selectedColor: Colors.black.withValues(alpha: 0.9),
-              selectedTranslationColor: Colors.black.withValues(alpha: 0.9),
-              activeHighlightColor: style.activeHighlightColor?.withValues(
-                alpha: 0.6,
-              ),
-              translationActiveColor: Colors.black.withValues(alpha: 0.6),
-            );
-          }
-          return Stack(
+            ),
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              ...?widget.beforeLyricBuilder?.call(lyricController, style),
-              RepaintBoundary(
-                child: LyricView(controller: lyricController, style: style),
-              ),
-              ...?widget.afterLyricBuilder?.call(lyricController, style),
-              Positioned(
-                right: 20,
-                top: 20,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 22, 18, 0),
                 child: Row(
                   children: [
-                    GestureDetector(
-                      child: Icon(Icons.settings, color: Colors.white),
-                      onTap: () {
-                        showDialog(
-                          context: context,
-                          builder: (context) => ValueListenableBuilder(
-                            valueListenable: _currentStyleNotifier,
-                            builder: (context, value, child) {
-                              return EditStyle(
-                                style: value,
-                                presets: widget.stylePresets,
-                                onStyleChanged: (style) {
-                                  setState(() {
-                                    _currentStyleNotifier.value = style;
-                                  });
-                                },
-                              );
-                            },
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          StudioLabel(
+                            original ? 'ORIGINAL / 原始配置' : 'LIVE STAGE / 实时舞台',
+                            color: Colors.white54,
                           ),
-                        );
-                      },
+                          const SizedBox(height: 8),
+                          Text(
+                            demo.name,
+                            style: const TextStyle(
+                              fontSize: 22,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Tooltip(
+                      message: preset.displayMode == LyricDisplayMode.activeLine
+                          ? '单行模式'
+                          : '多行模式',
+                      child: Icon(
+                        preset.displayMode == LyricDisplayMode.activeLine
+                            ? Icons.short_text_rounded
+                            : Icons.notes_rounded,
+                        color: demo.accent,
+                        size: 24,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (context, constraints) => Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      LyricView(
+                        controller: controller,
+                        preset: preset.copyWith(
+                          selectionBackgroundBuilder: selectionBackground,
+                          selectionForegroundBuilder: selectionForeground,
+                        ),
+                        onLineTap: onLineTap,
+                      ),
+                      if (showGuide)
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          top: preset.activeAnchor
+                              .resolve(constraints.maxHeight)
+                              .clamp(0, constraints.maxHeight - 1),
+                          child: IgnorePointer(
+                            child: Container(
+                              height: 1,
+                              color: demo.accent.withValues(alpha: .55),
+                            ),
+                          ),
+                        ),
+                      if (showGuide)
+                        Positioned(
+                          right: 10,
+                          top:
+                              (preset.activeAnchor.resolve(
+                                        constraints.maxHeight,
+                                      ) -
+                                      20)
+                                  .clamp(0, constraints.maxHeight - 20),
+                          child: IgnorePointer(
+                            child: Text(
+                              'ANCHOR',
+                              style: TextStyle(
+                                fontSize: 8,
+                                letterSpacing: 1.5,
+                                color: demo.accent,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 10, 24, 20),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 5,
+                      height: 5,
+                      decoration: BoxDecoration(
+                        color: demo.accent,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        preset.interactive ? '滑动探索 · 轻点歌词跳转' : '跟随播放 · 沉浸聆听',
+                        style: const TextStyle(
+                          color: Colors.white54,
+                          fontSize: 10,
+                        ),
+                      ),
+                    ),
+                    ValueListenableBuilder<int?>(
+                      valueListenable: controller.activeLineIndexListenable,
+                      builder: (_, index, _) => Text(
+                        '${((index ?? -1) + 1).toString().padLeft(2, '0')} / ${controller.document?.lines.length ?? 0}',
+                        style: const TextStyle(
+                          color: Colors.white38,
+                          fontSize: 10,
+                          fontFamily: 'monospace',
+                        ),
+                      ),
                     ),
                   ],
                 ),
               ),
             ],
-          );
-        },
+          ),
+        ],
       ),
-    );
-  }
+    ),
+  );
 }
+
+Widget selectionBackground(
+  BuildContext context,
+  LyricSelectionDetails details,
+) => Stack(
+  children: [
+    Positioned.fromRect(
+      rect: details.lineRect,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: .07),
+          borderRadius: BorderRadius.circular(10),
+        ),
+      ),
+    ),
+  ],
+);
+
+Widget selectionForeground(
+  BuildContext context,
+  LyricSelectionDetails details,
+) => Stack(
+  children: [
+    Positioned(
+      right: 8,
+      top: details.anchorY - 20,
+      height: 40,
+      child: Material(
+        color: const Color(0xE6333D35),
+        borderRadius: BorderRadius.circular(20),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(width: 12),
+            Text(
+              '${details.line.seekPosition.inMinutes}:${(details.line.seekPosition.inSeconds % 60).toString().padLeft(2, '0')}',
+              style: const TextStyle(color: Colors.white70, fontSize: 10),
+            ),
+            IconButton(
+              tooltip: '播放这一句',
+              onPressed: details.onTap,
+              icon: const Icon(
+                Icons.play_arrow_rounded,
+                color: Colors.white,
+                size: 20,
+              ),
+            ),
+            IconButton(
+              tooltip: '跟随播放',
+              onPressed: details.resumeFollow,
+              icon: const Icon(
+                Icons.my_location_rounded,
+                color: Colors.white70,
+                size: 18,
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  ],
+);
