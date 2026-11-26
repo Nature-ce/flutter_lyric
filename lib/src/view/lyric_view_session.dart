@@ -60,6 +60,8 @@ class LyricViewSession extends ChangeNotifier {
   bool scrolling = false;
   int? selectedIndex;
   int _active = -1;
+  final int? _frameRateLimit;
+  Duration? _lastPaintStamp;
   int _documentRevision = 0;
   bool _disposed = false;
   bool _replaceLayout = true;
@@ -80,7 +82,9 @@ class LyricViewSession extends ChangeNotifier {
   LyricViewSession(
       {required this.controller,
       required this.viewId,
-      required TickerProvider vsync}) {
+      required TickerProvider vsync,
+      int? frameRateLimit})
+      : _frameRateLimit = frameRateLimit {
     _transition = AnimationController(vsync: vsync, value: 1)
       ..addListener(_frame);
     _focusAnimation = AnimationController(vsync: vsync, value: 1)
@@ -1369,7 +1373,25 @@ class LyricViewSession extends ChangeNotifier {
   }
 
   void _repaint() {
-    if (!_disposed) notifyListeners();
+    if (_disposed) return;
+    final int? limit = _frameRateLimit;
+    if (limit != null && limit > 0) {
+      Duration stamp = Duration.zero;
+      try {
+        stamp = SchedulerBinding.instance.currentFrameTimeStamp;
+      } catch (_) {
+        stamp = Duration.zero;
+      }
+      if (stamp > Duration.zero) {
+        final Duration minInterval =
+            Duration(microseconds: Duration.microsecondsPerSecond ~/ limit);
+        if (_lastPaintStamp != null && stamp - _lastPaintStamp! < minInterval) {
+          return;
+        }
+        _lastPaintStamp = stamp;
+      }
+    }
+    notifyListeners();
   }
 
   void _afterFrame(VoidCallback callback) {

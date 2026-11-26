@@ -20,6 +20,12 @@ class LyricView extends StatefulWidget {
   final ValueChanged<LyricLineDetails?>? onSelectionChanged;
   final ValueChanged<bool>? onFollowChanged;
 
+  /// Optional repaint cap (frames per second). When set, the session coalesces
+  /// repaints to at most this rate while animations keep running at display
+  /// refresh rate; lyric motion stays visually identical but slower devices
+  /// spend far less time rasterising. `null` keeps the original behaviour.
+  final int? frameRateLimit;
+
   const LyricView(
       {Key? key,
       required this.controller,
@@ -27,7 +33,8 @@ class LyricView extends StatefulWidget {
       this.viewId,
       this.onLineTap,
       this.onSelectionChanged,
-      this.onFollowChanged})
+      this.onFollowChanged,
+      this.frameRateLimit})
       : super(key: key);
   @override
   State<LyricView> createState() => _LyricViewState();
@@ -47,7 +54,8 @@ class _LyricViewState extends State<LyricView> with TickerProviderStateMixin {
     _session = LyricViewSession(
         controller: widget.controller,
         viewId: widget.viewId ?? _automaticId,
-        vsync: this);
+        vsync: this,
+        frameRateLimit: widget.frameRateLimit);
   }
 
   @override
